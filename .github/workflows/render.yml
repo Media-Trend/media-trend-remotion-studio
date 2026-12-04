@@ -1,0 +1,36 @@
+name: Render video
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Video title
+        default: The Future of Artificial Intelligence
+      subtitle:
+        description: Subtitle under the title
+        default: A short look at where intelligence is heading
+      config:
+        description: Optional JSON file in videos/ (overrides the fields above if set), e.g. videos/example.json
+        default: ''
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run audio
+      - name: Build props
+        env:
+          TITLE: ${{ inputs.title }}
+          SUBTITLE: ${{ inputs.subtitle }}
+          CONFIG: ${{ inputs.config }}
+        run: |
+          if [ -n "$CONFIG" ]; then cp "$CONFIG" props.json; else
+          node -e "require('fs').writeFileSync('props.json',JSON.stringify({title:process.env.TITLE,subtitle:process.env.SUBTITLE}))"; fi
+      - run: npm run render -- props.json out/video.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: out/video.mp4
